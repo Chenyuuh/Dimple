@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Dimple</string>
+    <string name="notification_channel_daily">每日一点</string>
+    <string name="file_provider_authority" translatable="false">com.dimple.journal.fileprovider</string>
+</resources>

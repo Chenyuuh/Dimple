@@ -1,0 +1,12 @@
+# 仓库统一 LF。构建脚本也保持 LF（Gradle 不受影响）。
+* text=auto eol=lf
+
+# 二进制
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.jar binary
+*.keystore binary
+*.zip binary
+*.apk binary

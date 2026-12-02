@@ -1,0 +1,22 @@
+# Gradle / Android
+android/.gradle/
+android/build/
+android/app/build/
+android/captures/
+android/local.properties
+android/.kotlin/
+
+# 本地工具链：体积大，且每台机器不同，不进仓库
+devtools/
+.gradle-home/
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# 运行产物
+*.apk
+*.aab
+*.hprof
