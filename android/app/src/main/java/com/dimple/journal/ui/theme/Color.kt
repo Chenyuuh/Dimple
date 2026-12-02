@@ -6,9 +6,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Dimple 的颜色不放在 Material 的 ColorScheme 里全部表达，
- * 因为纸张、胶带、蜡笔这些「材料色」在 Material 的语义里没有位置。
- * 这里是一套最小的材料盘，MaterialTheme 仍然负责文本与控件的默认色。
+ * 颜色：一层雾白底、白色卡片、墨色字，绿色是主色，珊瑚只在需要被看见的地方出现。
  */
 data class DimpleColors(
     val paper: Color,
@@ -19,79 +17,90 @@ data class DimpleColors(
     val coral: Color,
     val coralSoft: Color,
     val jade: Color,
+    val sageSoft: Color,
     val butter: Color,
     val sky: Color,
     val mauve: Color,
     val tape: Color,
     val shadow: Color,
+    val bgTop: Color,
+    val bgBottom: Color,
     val isDark: Boolean,
     val bubbles: List<Color>,
     val bubbleInk: List<Color>,
 )
 
 val LightDimpleColors = DimpleColors(
-    paper = Color(0xFFF5EEDF),
-    paperRaised = Color(0xFFFBF6EC),
-    ink = Color(0xFF201C18),
-    inkSoft = Color(0xFF786D60),
-    hairline = Color(0x26201C18),
-    coral = Color(0xFFD85F3C),
-    coralSoft = Color(0xFFF0C4B2),
-    jade = Color(0xFF5C7A66),
-    butter = Color(0xFFE7C674),
-    sky = Color(0xFF7291A5),
-    mauve = Color(0xFFA2748C),
-    tape = Color(0x66DFC99C),
-    shadow = Color(0x2A1B130B),
+    paper = Color(0xFFF3F1F6),
+    paperRaised = Color(0xFFFFFFFF),
+    ink = Color(0xFF1A1A1F),
+    inkSoft = Color(0xFF706C76),
+    hairline = Color(0x171A1A1F),
+    coral = Color(0xFFC25B41),
+    coralSoft = Color(0xFFF3DCD3),
+    jade = Color(0xFF46685A),
+    sageSoft = Color(0xFFDEE8E0),
+    butter = Color(0xFFE6D6AB),
+    sky = Color(0xFFA3BBCB),
+    mauve = Color(0xFFBBA3B3),
+    tape = Color(0xFFE9E4DA),
+    shadow = Color(0x141A1A1F),
+    bgTop = Color(0xFFF7F5FA),
+    bgBottom = Color(0xFFF1EEE9),
     isDark = false,
     bubbles = listOf(
-        Color(0xFFF0DBB4),
-        Color(0xFFEFC5B2),
-        Color(0xFFD6E2D4),
-        Color(0xFFD8E2EB),
-        Color(0xFFE7D4DE),
+        Color(0xFFF2E7D1),
+        Color(0xFFF5DAD2),
+        Color(0xFFDFE9E1),
+        Color(0xFFDFE8F0),
+        Color(0xFFE9DFEE),
     ),
     bubbleInk = listOf(
-        Color(0xFF3B2E1E),
-        Color(0xFF43251C),
-        Color(0xFF233228),
-        Color(0xFF22313C),
-        Color(0xFF3A2431),
+        Color(0xFF3A3020),
+        Color(0xFF40251D),
+        Color(0xFF22352B),
+        Color(0xFF22323D),
+        Color(0xFF3A2836),
     ),
 )
 
 val DarkDimpleColors = DimpleColors(
-    paper = Color(0xFF171310),
-    paperRaised = Color(0xFF221C16),
-    ink = Color(0xFFF3E8D6),
-    inkSoft = Color(0xFFB0A390),
-    hairline = Color(0x33F3E8D6),
-    coral = Color(0xFFE87A52),
-    coralSoft = Color(0xFF5A3226),
-    jade = Color(0xFF8AAE95),
-    butter = Color(0xFFD8B463),
-    sky = Color(0xFF93B0C2),
-    mauve = Color(0xFFC49AB1),
-    tape = Color(0x4DB39A6B),
+    paper = Color(0xFF141417),
+    paperRaised = Color(0xFF1E1E23),
+    ink = Color(0xFFF1EFF3),
+    inkSoft = Color(0xFFA29DA8),
+    hairline = Color(0x1FF1EFF3),
+    coral = Color(0xFFE08168),
+    coralSoft = Color(0xFF4A2A22),
+    jade = Color(0xFF9ABEAC),
+    sageSoft = Color(0xFF2A3A32),
+    butter = Color(0xFFD8C08A),
+    sky = Color(0xFF9FB6C4),
+    mauve = Color(0xFFBFA5B6),
+    tape = Color(0xFF2B2A26),
     shadow = Color(0x66000000),
+    bgTop = Color(0xFF17171B),
+    bgBottom = Color(0xFF121214),
     isDark = true,
     bubbles = listOf(
-        Color(0xFF3B2F24),
-        Color(0xFF4A2E26),
-        Color(0xFF2C3A31),
+        Color(0xFF3B3326),
+        Color(0xFF472C26),
+        Color(0xFF2C3B32),
         Color(0xFF2B3742),
-        Color(0xFF3C2E38),
+        Color(0xFF3A2E3C),
     ),
     bubbleInk = listOf(
-        Color(0xFFF6E7CB),
-        Color(0xFFF7D9CC),
-        Color(0xFFDDEDDD),
-        Color(0xFFDCE9F3),
-        Color(0xFFF0DCE7),
+        Color(0xFFF2E7D2),
+        Color(0xFFF7DCD3),
+        Color(0xFFE1EDE4),
+        Color(0xFFE0ECF5),
+        Color(0xFFF0E2F2),
     ),
 )
 
 val LocalDimpleColors = staticCompositionLocalOf { LightDimpleColors }
 
 val dimple: DimpleColors
-    @Composable @ReadOnlyComposable get() = LocalDimpleColors.current
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalDimpleColors.current

@@ -65,10 +65,10 @@ import com.dimple.journal.AppContainer
 import com.dimple.journal.data.Wish
 import com.dimple.journal.domain.Clock
 import com.dimple.journal.domain.WishWeight
-import com.dimple.journal.ui.components.DimpleDialog
-import com.dimple.journal.ui.components.DimpleSheet
-import com.dimple.journal.ui.components.GhostButton
-import com.dimple.journal.ui.components.PrimaryButton
+import com.dimple.journal.ui.components.SoftDialog
+import com.dimple.journal.ui.components.SoftSheet
+import com.dimple.journal.ui.components.PillAction
+import com.dimple.journal.ui.components.PageTitle
 import com.dimple.journal.ui.theme.NoteTextStyle
 import com.dimple.journal.ui.theme.PaperBackdrop
 import com.dimple.journal.ui.theme.dimple
@@ -208,7 +208,7 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
     }
 
     if (adding) {
-        DimpleSheet(
+        SoftSheet(
             onDismiss = { adding = false },
             title = "许一个愿",
             subtitle = "它会长成一颗泡泡；再许一次，它就会更大一点。",
@@ -226,8 +226,9 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
             Spacer(Modifier.height(6.dp))
             Text("${draft.length} / 60", fontSize = 11.sp, color = dimple.inkSoft)
             Spacer(Modifier.height(16.dp))
-            PrimaryButton(
+            PillAction(
                 text = "放进去",
+                modifier = Modifier.fillMaxWidth(),
                 enabled = draft.isNotBlank(),
                 onClick = {
                     val text = draft
@@ -413,45 +414,17 @@ private data class AmbientBlob(
 
 @Composable
 private fun WishesHeader(count: Int, onShowAll: () -> Unit, showAllEnabled: Boolean) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 22.dp)
-            .padding(top = 16.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(
-                "愿望",
-                fontFamily = FontFamily.Serif,
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
-                color = dimple.ink,
-            )
-            Spacer(Modifier.width(9.dp))
-            Text(
-                "$count",
-                fontFamily = FontFamily.Serif,
-                fontSize = 20.sp,
-                color = dimple.coral,
-                modifier = Modifier.padding(bottom = 5.dp),
-            )
-            Spacer(Modifier.weight(1f))
+    PageTitle(
+        title = "愿望",
+        badge = count.toString(),
+        trailing = {
             if (showAllEnabled) {
-                TextButton(onClick = onShowAll, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                    Text("全部", fontSize = 12.sp, color = dimple.inkSoft)
+                TextButton(onClick = onShowAll, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                    Text("全部", fontSize = 13.sp, color = dimple.inkSoft)
                 }
             }
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            if (count == 0) "写下第一个愿望，它会浮起来。"
-            else "越常想起，泡泡越大。",
-            fontSize = 12.sp,
-            lineHeight = 18.sp,
-            color = dimple.inkSoft.copy(alpha = 0.9f),
-        )
-    }
+        },
+    )
 }
 
 @Composable
@@ -614,7 +587,7 @@ private fun WishDetailSheet(
 ) {
     var confirm by remember { mutableStateOf(false) }
 
-    DimpleSheet(
+    SoftSheet(
         onDismiss = onDismiss,
         title = when {
             rank == 0 -> "最大的那个愿望"
@@ -652,15 +625,16 @@ private fun WishDetailSheet(
             )
         }
         Spacer(Modifier.height(22.dp))
-        PrimaryButton(text = "再想一次", onClick = onAgain)
+        PillAction(text = "再想一次", onClick = onAgain, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GhostButton(
+            PillAction(
                 text = if (wish.pinned) "取消置顶" else "置顶",
                 onClick = onPin,
                 modifier = Modifier.weight(1f),
+                filled = false,
             )
-            GhostButton(text = "完成了", onClick = onAchieve, modifier = Modifier.weight(1f))
+            PillAction(text = "完成了", onClick = onAchieve, modifier = Modifier.weight(1f), filled = false)
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -677,7 +651,7 @@ private fun WishDetailSheet(
     }
 
     if (confirm) {
-        DimpleDialog(
+        SoftDialog(
             title = "删掉这个愿望？",
             onDismiss = { confirm = false },
             confirmLabel = "删掉",
@@ -728,7 +702,7 @@ private fun AllWishesSheet(
     onDismiss: () -> Unit,
     onPick: (Wish) -> Unit,
 ) {
-    DimpleSheet(
+    SoftSheet(
         onDismiss = onDismiss,
         title = "全部愿望",
         subtitle = "按想得多少排。点一条，回到它的圆。",

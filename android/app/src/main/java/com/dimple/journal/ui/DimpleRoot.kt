@@ -2,7 +2,6 @@ package com.dimple.journal.ui
 
 import android.app.Activity
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -59,9 +59,7 @@ import com.dimple.journal.update.Updater
 import kotlinx.coroutines.delay
 
 /**
- * 四个页面 + 一条浮在纸面上的导航条。
- * 不做 windowInsets 的「避让」——内容铺满全屏，只在需要的地方自己加 padding，
- * 这样纸张和导航条的边缘可以一直延伸到系统栏底下。
+ * 四个页面 + 一条浮在雾面上的导航条。
  */
 @Composable
 fun DimpleRoot(container: AppContainer) {
@@ -81,7 +79,10 @@ fun DimpleRoot(container: AppContainer) {
 
         Box(Modifier.fillMaxSize()) {
             when (tab) {
-                0 -> TodayScreen(container)
+                0 -> TodayScreen(
+                    container = container,
+                    onOpenTimeline = { tab = 1 },
+                )
                 1 -> TimelineScreen(
                     container = container,
                     onOpenPhoto = { viewerPhoto = it },
@@ -135,18 +136,22 @@ private fun DimpleNavBar(
         NavTab("愿望", Icons.Outlined.AutoAwesome),
         NavTab("设置", Icons.Outlined.Settings),
     )
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(28.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 18.dp, end = 18.dp, bottom = 12.dp)
-            .shadow(20.dp, shape)
+            .padding(start = 20.dp, end = 20.dp, bottom = 12.dp)
+            .shadow(
+                elevation = 22.dp,
+                shape = shape,
+                ambientColor = dimple.shadow,
+                spotColor = dimple.shadow,
+            )
             .clip(shape)
-            .background(dimple.paperRaised.copy(alpha = 0.97f))
-            .border(1.dp, dimple.hairline, shape)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .background(dimple.paperRaised)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEachIndexed { index, tab ->
@@ -154,24 +159,24 @@ private fun DimpleNavBar(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(shape)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(if (active) dimple.sageSoft else Color.Transparent)
                     .clickable { onSelect(index) }
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = tab.label,
-                    tint = if (active) dimple.coral else dimple.inkSoft.copy(alpha = 0.75f),
-                    modifier = Modifier.size(19.dp),
+                    tint = if (active) dimple.jade else dimple.inkSoft.copy(alpha = 0.8f),
+                    modifier = Modifier.size(21.dp),
                 )
-                Spacer(Modifier.height(3.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = tab.label,
                     fontSize = 10.sp,
-                    letterSpacing = 0.6.sp,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    color = if (active) dimple.ink else dimple.inkSoft.copy(alpha = 0.75f),
+                    color = if (active) dimple.jade else dimple.inkSoft.copy(alpha = 0.8f),
                 )
             }
         }
