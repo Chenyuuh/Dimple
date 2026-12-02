@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,15 +43,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import com.dimple.journal.AppContainer
+import com.dimple.journal.BuildConfig
 import com.dimple.journal.data.AppSettings
 import com.dimple.journal.data.Photo
 import com.dimple.journal.ui.screens.PhotoViewer
 import com.dimple.journal.ui.screens.SettingsScreen
 import com.dimple.journal.ui.screens.TimelineScreen
 import com.dimple.journal.ui.screens.TodayScreen
+import com.dimple.journal.ui.screens.UpdateDialog
 import com.dimple.journal.ui.screens.WishesScreen
 import com.dimple.journal.ui.theme.DimpleTheme
 import com.dimple.journal.ui.theme.dimple
+import com.dimple.journal.update.UpdateInfo
+import com.dimple.journal.update.Updater
+import kotlinx.coroutines.delay
 
 /**
  * 四个页面 + 一条浮在纸面上的导航条。
@@ -66,6 +72,12 @@ fun DimpleRoot(container: AppContainer) {
 
         var tab by rememberSaveable { mutableIntStateOf(0) }
         var viewerPhoto by remember { mutableStateOf<Photo?>(null) }
+        var update by remember { mutableStateOf<UpdateInfo?>(null) }
+
+        LaunchedEffect(Unit) {
+            delay(1_800)
+            update = runCatching { Updater.check(BuildConfig.VERSION_CODE) }.getOrNull()
+        }
 
         Box(Modifier.fillMaxSize()) {
             when (tab) {
@@ -88,6 +100,10 @@ fun DimpleRoot(container: AppContainer) {
 
         viewerPhoto?.let { photo ->
             PhotoViewer(container, photo) { viewerPhoto = null }
+        }
+
+        update?.let { info ->
+            UpdateDialog(info) { update = null }
         }
     }
 }

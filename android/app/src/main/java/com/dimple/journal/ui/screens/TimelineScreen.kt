@@ -190,8 +190,6 @@ private fun TimelineHeader(
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 18.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
-                MonoLabel("PHOTO LOG · 只在这台手机上")
-                Spacer(Modifier.height(6.dp))
                 Text(
                     "时间轴",
                     style = MaterialTheme.typography.displayMedium,

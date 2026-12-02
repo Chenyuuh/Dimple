@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,12 +31,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -56,10 +51,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -73,7 +68,6 @@ import com.dimple.journal.domain.WishWeight
 import com.dimple.journal.ui.components.DimpleDialog
 import com.dimple.journal.ui.components.DimpleSheet
 import com.dimple.journal.ui.components.GhostButton
-import com.dimple.journal.ui.components.MonoLabel
 import com.dimple.journal.ui.components.PrimaryButton
 import com.dimple.journal.ui.theme.NoteTextStyle
 import com.dimple.journal.ui.theme.PaperBackdrop
@@ -87,9 +81,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * 愿望页：一片会呼吸的泡泡场。
- * 最中间那枚最大的，是被想得最多的；四角还有四枚可以点。
- * 其余的退到背景里，变成慢慢漂的小圆。
+ * 愿望页：一团正在冒泡的泡泡簇。
+ * 中间最大的一颗是最近想得最多的，周围四颗大的也能点；
+ * 其余小泡泡只是气氛，慢慢聚拢、散开。
  */
 @Composable
 fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
@@ -110,7 +104,7 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(16_000, easing = LinearEasing),
+            animation = tween(18_000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "wish-phase",
@@ -118,55 +112,63 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
 
     PaperBackdrop(modifier = modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val fieldTop = 124.dp
-            val fieldHeight = (maxHeight - fieldTop - 104.dp).coerceAtLeast(300.dp)
-            val baseRadius = min(min(maxWidth.value * 0.245f, fieldHeight.value * 0.185f), 94f)
-                .coerceAtLeast(66f)
-                .dp
-            val satRadius = baseRadius * 0.62f
+            val headerTop = 96.dp
+            val fieldHeight = (maxHeight - headerTop - 120.dp).coerceAtLeast(300.dp)
+            val centerX = maxWidth * 0.5f
+            val centerY = headerTop + fieldHeight * 0.50f
+            val baseRadius = min(
+                min(maxWidth.value * 0.295f, fieldHeight.value * 0.235f),
+                108f,
+            ).coerceAtLeast(82f).dp
+            val satelliteRadius = baseRadius * 0.64f
 
-            AmbientBubbles(
+            val spots = remember(baseRadius, centerX, centerY, wishes.size) {
+                buildCluster(centerX, centerY, baseRadius)
+            }
+
+            ClusterHaze(
+                centerX = centerX,
+                centerY = centerY,
+                radius = baseRadius,
                 phase = phase,
-                seed = wishes.size * 17 + 5,
                 modifier = Modifier.fillMaxSize(),
             )
 
-            Orbit(centerX = maxWidth * 0.5f, centerY = fieldTop + fieldHeight * 0.37f, radius = baseRadius)
+            AmbientBubbles(
+                centerX = centerX,
+                centerY = centerY,
+                radius = baseRadius,
+                phase = phase,
+                seed = wishes.size * 31 + 7,
+                modifier = Modifier.fillMaxSize(),
+            )
 
-            main.forEachIndexed { rank, wish ->
-                val slot = SLOTS[rank]
-                val r = if (slot.center) baseRadius else satRadius
-                val sway = sin((phase + rank * 0.17f) * 2f * PI.toFloat())
-                val bob = cos((phase + rank * 0.23f) * 2f * PI.toFloat())
-                WishBubble(
-                    wish = wish,
-                    rank = rank,
-                    radius = r,
-                    center = slot.center,
-                    modifier = Modifier.offset {
-                        IntOffset(
-                            (maxWidth.toPx() * slot.x - r.toPx() + sway * 3.2f * density).roundToInt(),
-                            (fieldTop.toPx() + fieldHeight.toPx() * slot.y - r.toPx() + bob * 3.8f * density).roundToInt(),
-                        )
-                    },
-                    onOpen = { selectedId = wish.id },
-                )
-            }
-
-            if (main.size < 5) {
-                for (index in main.size until 5) {
-                    val slot = SLOTS[index]
-                    val r = if (slot.center) baseRadius else satRadius
+            // 大泡泡先画，小泡泡压在上面，团簇才有前后。
+            spots.sortedByDescending { it.radius }.forEach { spot ->
+                val wish = main.getOrNull(spot.rank)
+                val drift = sin((phase + spot.rank * 0.19f) * 2f * PI.toFloat())
+                val bob = cos((phase + spot.rank * 0.27f) * 2f * PI.toFloat())
+                val dx = spot.radius * (drift * 0.035f)
+                val dy = spot.radius * (bob * 0.045f)
+                val place = Modifier.offset {
+                    IntOffset(
+                        (spot.x.toPx() - spot.radius.toPx() + dx.toPx()).roundToInt(),
+                        (spot.y.toPx() - spot.radius.toPx() + dy.toPx()).roundToInt(),
+                    )
+                }
+                if (wish == null) {
                     EmptyBubble(
-                        radius = r,
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    (maxWidth.toPx() * slot.x - r.toPx()).roundToInt(),
-                                    (fieldTop.toPx() + fieldHeight.toPx() * slot.y - r.toPx()).roundToInt(),
-                                )
-                            }
-                            .clickable { adding = true },
+                        radius = spot.radius,
+                        modifier = place.clickable { adding = true },
+                    )
+                } else {
+                    ClusterBubble(
+                        wish = wish,
+                        rank = spot.rank,
+                        radius = spot.radius,
+                        center = spot.center,
+                        modifier = place,
+                        onOpen = { selectedId = wish.id },
                     )
                 }
             }
@@ -177,24 +179,16 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 showAllEnabled = wishes.size > 5,
             )
 
-            MonoLabel(
-                "轻点一个圆 · 看看它被想起过几次",
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 22.dp, bottom = 108.dp),
-                color = dimple.inkSoft.copy(alpha = 0.75f),
-            )
-
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 22.dp, bottom = 102.dp),
+                    .padding(end = 22.dp, bottom = 100.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(
                     Modifier
-                        .size(58.dp)
-                        .shadow(14.dp, CircleShape, ambientColor = dimple.shadow, spotColor = dimple.shadow)
+                        .size(56.dp)
+                        .shadow(18.dp, CircleShape, ambientColor = dimple.shadow, spotColor = dimple.shadow)
                         .clip(CircleShape)
                         .background(dimple.coral)
                         .clickable { adding = true },
@@ -204,17 +198,11 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
                         Icons.Outlined.Add,
                         contentDescription = "许一个愿",
                         tint = Color(0xFFFFF8F0),
-                        modifier = Modifier.size(25.dp),
+                        modifier = Modifier.size(24.dp),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "许愿",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    letterSpacing = 2.sp,
-                    color = dimple.coral,
-                )
+                Spacer(Modifier.height(5.dp))
+                Text("许愿", fontSize = 11.sp, color = dimple.coral)
             }
         }
     }
@@ -236,7 +224,7 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 colors = fieldColors(),
             )
             Spacer(Modifier.height(6.dp))
-            MonoLabel("${draft.length} / 60", color = dimple.inkSoft)
+            Text("${draft.length} / 60", fontSize = 11.sp, color = dimple.inkSoft)
             Spacer(Modifier.height(16.dp))
             PrimaryButton(
                 text = "放进去",
@@ -291,18 +279,136 @@ fun WishesScreen(container: AppContainer, modifier: Modifier = Modifier) {
     }
 }
 
-private data class BubbleSlot(
-    val x: Float,
-    val y: Float,
-    val center: Boolean = false,
+private data class BubbleSpot(
+    val rank: Int,
+    val x: Dp,
+    val y: Dp,
+    val radius: Dp,
+    val center: Boolean,
 )
 
-private val SLOTS = listOf(
-    BubbleSlot(0.50f, 0.37f, center = true),
-    BubbleSlot(0.17f, 0.13f),
-    BubbleSlot(0.83f, 0.15f),
-    BubbleSlot(0.16f, 0.73f),
-    BubbleSlot(0.84f, 0.71f),
+/**
+ * 不是均分的圆环，而是一团：中间一颗最大的，四颗大的半压在它身上，
+ * 角度、距离和大小都带一点手摆的偏差。
+ */
+private fun buildCluster(
+    centerX: Dp,
+    centerY: Dp,
+    baseRadius: Dp,
+): List<BubbleSpot> {
+    val random = Random(1911)
+    val satellites = listOf(
+        Triple(-126f, 0.66f, 0.92f),
+        Triple(-46f, 0.61f, 1.00f),
+        Triple(133f, 0.59f, 0.97f),
+        Triple(48f, 0.56f, 1.02f),
+    )
+    val list = mutableListOf(BubbleSpot(0, centerX, centerY, baseRadius, center = true))
+    satellites.forEachIndexed { index, (angleDeg, sizeFactor, distanceFactor) ->
+        val radius = baseRadius * sizeFactor
+        val angle = Math.toRadians((angleDeg + (random.nextFloat() - 0.5f) * 7f).toDouble())
+        val distance = (baseRadius.value + radius.value) * distanceFactor * 0.93f
+        val x = centerX + (cos(angle).toFloat() * distance).dp
+        val y = centerY + (sin(angle).toFloat() * distance * 0.94f).dp
+        list += BubbleSpot(index + 1, x, y, radius, center = false)
+    }
+    return list
+}
+
+@Composable
+private fun ClusterHaze(
+    centerX: Dp,
+    centerY: Dp,
+    radius: Dp,
+    phase: Float,
+    modifier: Modifier = Modifier,
+) {
+    val warm = dimple.coral.copy(alpha = if (dimple.isDark) 0.16f else 0.20f)
+    val cool = dimple.butter.copy(alpha = if (dimple.isDark) 0.10f else 0.16f)
+    val clear = Color.Transparent
+    Canvas(modifier) {
+        val c = Offset(centerX.toPx(), centerY.toPx())
+        val breathe = 1f + sin(phase * 2f * PI.toFloat()) * 0.02f
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(warm, clear),
+                center = c,
+                radius = radius.toPx() * 2.5f * breathe,
+            ),
+            radius = radius.toPx() * 2.5f * breathe,
+            center = c,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(cool, clear),
+                center = Offset(c.x + radius.toPx() * 0.55f, c.y - radius.toPx() * 0.5f),
+                radius = radius.toPx() * 1.25f,
+            ),
+            radius = radius.toPx() * 1.3f,
+            center = Offset(c.x + radius.toPx() * 0.55f, c.y - radius.toPx() * 0.5f),
+        )
+    }
+}
+
+@Composable
+private fun AmbientBubbles(
+    centerX: Dp,
+    centerY: Dp,
+    radius: Dp,
+    phase: Float,
+    seed: Int,
+    modifier: Modifier = Modifier,
+) {
+    val palette = dimple.bubbles
+    val alphaBoost = if (dimple.isDark) 0.55f else 1f
+    val blobs = remember(seed, centerX, centerY, radius) {
+        val random = Random(seed)
+        List(26) {
+            val angle = random.nextFloat() * 2f * PI.toFloat()
+            val spread = 0.55f + random.nextFloat() * 0.95f
+            val r = (5f + random.nextFloat() * random.nextFloat() * 26f)
+            AmbientBlob(
+                x = centerX + (cos(angle) * radius.value * 1.65f * spread).dp,
+                y = centerY + (sin(angle) * radius.value * 1.45f * spread).dp,
+                radius = r,
+                color = palette[it % palette.size],
+                alpha = (0.10f + random.nextFloat() * 0.30f) * alphaBoost,
+                speed = 0.4f + random.nextFloat() * 0.8f,
+                phase = random.nextFloat() * 2f * PI.toFloat(),
+            )
+        }
+    }
+    Canvas(modifier) {
+        blobs.forEach { blob ->
+            val wobble = sin(phase * 2f * PI.toFloat() * blob.speed + blob.phase)
+            val cx = blob.x.toPx() + wobble * 4.dp.toPx()
+            val cy = blob.y.toPx() + cos(phase * 2f * PI.toFloat() * blob.speed * 0.8f + blob.phase) * 5.dp.toPx()
+            val r = blob.radius.dp.toPx()
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        blob.color.copy(alpha = blob.alpha),
+                        blob.color.copy(alpha = blob.alpha * 0.25f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx - r * 0.22f, cy - r * 0.28f),
+                    radius = r * 1.1f,
+                ),
+                radius = r,
+                center = Offset(cx, cy),
+            )
+        }
+    }
+}
+
+private data class AmbientBlob(
+    val x: Dp,
+    val y: Dp,
+    val radius: Float,
+    val color: Color,
+    val alpha: Float,
+    val speed: Float,
+    val phase: Float,
 )
 
 @Composable
@@ -314,22 +420,6 @@ private fun WishesHeader(count: Int, onShowAll: () -> Unit, showAllEnabled: Bool
             .padding(horizontal = 22.dp)
             .padding(top = 16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            MonoLabel("WISH FIELD", color = dimple.coral)
-            Spacer(Modifier.weight(1f))
-            if (showAllEnabled) {
-                TextButton(onClick = onShowAll, contentPadding = PaddingValues(horizontal = 6.dp)) {
-                    Text(
-                        "全部 $count ›",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        letterSpacing = 0.6.sp,
-                        color = dimple.inkSoft,
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
                 "愿望",
@@ -338,86 +428,34 @@ private fun WishesHeader(count: Int, onShowAll: () -> Unit, showAllEnabled: Bool
                 lineHeight = 38.sp,
                 color = dimple.ink,
             )
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(9.dp))
             Text(
                 "$count",
                 fontFamily = FontFamily.Serif,
-                fontSize = 21.sp,
+                fontSize = 20.sp,
                 color = dimple.coral,
                 modifier = Modifier.padding(bottom = 5.dp),
             )
+            Spacer(Modifier.weight(1f))
+            if (showAllEnabled) {
+                TextButton(onClick = onShowAll, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                    Text("全部", fontSize = 12.sp, color = dimple.inkSoft)
+                }
+            }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(
-            if (count == 0) "写下一个愿望，它会浮起来。"
-            else "想得越多，圆就越大。中间那枚是最近的答案。",
-            fontSize = 11.sp,
+            if (count == 0) "写下第一个愿望，它会浮起来。"
+            else "越常想起，泡泡越大。",
+            fontSize = 12.sp,
             lineHeight = 18.sp,
-            color = dimple.inkSoft,
+            color = dimple.inkSoft.copy(alpha = 0.9f),
         )
     }
 }
 
 @Composable
-private fun Orbit(centerX: Dp, centerY: Dp, radius: Dp) {
-    val ink = dimple.inkSoft
-    val dot = dimple.coral.copy(alpha = 0.45f)
-    Canvas(Modifier.fillMaxSize()) {
-        val center = Offset(centerX.toPx(), centerY.toPx())
-        drawCircle(
-            color = ink.copy(alpha = 0.16f),
-            radius = radius.toPx() * 1.5f,
-            center = center,
-            style = Stroke(
-                width = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 7.dp.toPx())),
-            ),
-        )
-        drawCircle(
-            color = ink.copy(alpha = 0.07f),
-            radius = radius.toPx() * 1.92f,
-            center = center,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-        drawCircle(
-            color = dot,
-            radius = 2.dp.toPx(),
-            center = Offset(center.x + radius.toPx() * 1.5f, center.y),
-        )
-    }
-}
-
-@Composable
-private fun AmbientBubbles(phase: Float, seed: Int, modifier: Modifier = Modifier) {
-    val palette = dimple.bubbles
-    val random = remember(seed) { Random(seed) }
-    val spots = remember(seed) {
-        List(11) {
-            Triple(
-                0.04f + random.nextFloat() * 0.92f,
-                0.10f + random.nextFloat() * 0.80f,
-                7f + random.nextFloat() * 17f,
-            )
-        }
-    }
-    val alpha = if (dimple.isDark) 0.16f else 0.26f
-    Canvas(modifier) {
-        spots.forEachIndexed { index, (x, y, r) ->
-            val sway = sin(phase * 2f * PI.toFloat() * (0.5f + index % 3 * 0.24f) + index)
-            drawCircle(
-                color = palette[index % palette.size].copy(alpha = alpha),
-                radius = r.dp.toPx(),
-                center = Offset(
-                    size.width * x + sway * 6.dp.toPx(),
-                    size.height * y + cos(phase * 2f * PI.toFloat() * 0.8f + index) * 7.dp.toPx(),
-                ),
-            )
-        }
-    }
-}
-
-@Composable
-private fun WishBubble(
+private fun ClusterBubble(
     wish: Wish,
     rank: Int,
     radius: Dp,
@@ -427,12 +465,9 @@ private fun WishBubble(
 ) {
     val fill = dimple.bubbles[rank % dimple.bubbles.size]
     val ink = dimple.bubbleInk[rank % dimple.bubbleInk.size]
-    val highlight = lerp(fill, Color.White, if (dimple.isDark) 0.14f else 0.36f)
-    val pinnedColor = dimple.coral
-    val border = dimple.ink.copy(alpha = if (dimple.isDark) 0.22f else 0.12f)
-    val dark = dimple.isDark
-    val shadowColor = Color.Black.copy(alpha = if (dark) 0.28f else 0.09f)
-    val pinnedRing = pinnedColor.copy(alpha = if (dark) 0.85f else 0.75f)
+    val glassWhite = Color.White.copy(alpha = if (dimple.isDark) 0.28f else 0.52f)
+    val innerRim = Color.White.copy(alpha = if (dimple.isDark) 0.20f else 0.34f)
+    val pinned = dimple.coral
 
     Box(
         modifier = modifier
@@ -442,32 +477,59 @@ private fun WishBubble(
         Canvas(Modifier.fillMaxSize()) {
             val d = size.minDimension
             val r = d / 2f
+            val c = Offset(r, r)
+
+            // 外围的光，泡泡才会像浮着。
             drawCircle(
-                color = shadowColor,
+                brush = Brush.radialGradient(
+                    colors = listOf(fill.copy(alpha = 0.26f), fill.copy(alpha = 0.08f), Color.Transparent),
+                    center = c,
+                    radius = r * 1.45f,
+                ),
+                radius = r * 1.45f,
+                center = c,
+            )
+
+            // 球体：左上高光，边缘微微发暗。
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        lerp(fill, Color.White, 0.68f),
+                        lerp(fill, Color.White, 0.24f),
+                        fill,
+                        lerp(fill, Color.Black, 0.12f),
+                    ),
+                    center = Offset(r * 0.66f, r * 0.56f),
+                    radius = r * 1.35f,
+                ),
                 radius = r,
-                center = Offset(r, r + 6.dp.toPx()),
+                center = c,
+            )
+
+            drawCircle(
+                color = innerRim,
+                radius = r - 0.8.dp.toPx(),
+                center = c,
+                style = Stroke(width = 1.dp.toPx()),
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(highlight, fill),
-                    center = Offset(d * 0.32f, d * 0.26f),
-                    radius = d * 0.85f,
+                    colors = listOf(glassWhite, Color.Transparent),
+                    center = Offset(r * 0.67f, r * 0.55f),
+                    radius = r * 0.30f,
                 ),
-                radius = r,
-                center = Offset(r, r),
+                radius = r * 0.30f,
+                center = Offset(r * 0.67f, r * 0.55f),
             )
-            drawCircle(color = border, radius = r, center = Offset(r, r), style = Stroke(1.dp.toPx()))
+
             if (wish.pinned) {
                 drawCircle(
-                    color = pinnedRing,
-                    radius = r + 5.dp.toPx(),
-                    center = Offset(r, r),
+                    color = pinned,
+                    radius = r - 3.dp.toPx(),
+                    center = c,
                     style = Stroke(
                         width = 1.2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(
-                            floatArrayOf(3.dp.toPx(), 4.dp.toPx()),
-                        ),
-                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(2.dp.toPx(), 6.dp.toPx())),
                     ),
                 )
             }
@@ -476,39 +538,38 @@ private fun WishBubble(
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(horizontal = radius * 0.31f, vertical = radius * 0.25f),
+                .padding(horizontal = radius * 0.29f, vertical = radius * 0.26f),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (wish.pinned) {
-                Text(
-                    "◆ 置顶",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
-                    letterSpacing = 0.4.sp,
-                    color = pinnedColor,
-                )
-                Spacer(Modifier.height(4.dp))
-            }
             Text(
                 wish.text,
                 fontFamily = FontFamily.Serif,
-                fontSize = if (center) 19.sp else 13.sp,
-                lineHeight = if (center) 26.sp else 18.sp,
-                fontWeight = if (center) androidx.compose.ui.text.font.FontWeight.Medium
-                else androidx.compose.ui.text.font.FontWeight.Normal,
+                fontSize = if (center) 19.sp else 12.5.sp,
+                lineHeight = if (center) 26.sp else 17.sp,
+                fontWeight = if (center) FontWeight.Medium else FontWeight.Normal,
                 color = ink,
                 textAlign = TextAlign.Center,
-                maxLines = if (center) 4 else 3,
+                maxLines = if (center) 4 else 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(if (center) 8.dp else 5.dp))
+            Spacer(Modifier.height(if (center) 7.dp else 4.dp))
             Text(
                 "× ${wish.count}",
                 fontFamily = FontFamily.Monospace,
                 fontSize = if (center) 9.sp else 8.sp,
-                letterSpacing = 0.5.sp,
-                color = ink.copy(alpha = 0.55f),
+                color = ink.copy(alpha = 0.6f),
+            )
+        }
+
+        if (wish.pinned) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = radius * 0.20f, end = radius * 0.20f)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(pinned),
             )
         }
     }
@@ -516,7 +577,7 @@ private fun WishBubble(
 
 @Composable
 private fun EmptyBubble(radius: Dp, modifier: Modifier = Modifier) {
-    val outline = dimple.inkSoft.copy(alpha = 0.18f)
+    val outline = dimple.inkSoft.copy(alpha = 0.22f)
     Box(modifier.size(radius * 2), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2f
@@ -532,16 +593,12 @@ private fun EmptyBubble(radius: Dp, modifier: Modifier = Modifier) {
                 ),
             )
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("+", fontFamily = FontFamily.Serif, fontSize = 20.sp, color = dimple.inkSoft.copy(alpha = 0.7f))
-            Text(
-                "写一个",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 8.sp,
-                letterSpacing = 0.5.sp,
-                color = dimple.inkSoft.copy(alpha = 0.7f),
-            )
-        }
+        Text(
+            "+",
+            fontFamily = FontFamily.Serif,
+            fontSize = 22.sp,
+            color = dimple.inkSoft.copy(alpha = 0.7f),
+        )
     }
 }
 
@@ -588,8 +645,9 @@ private fun WishDetailSheet(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RepeatDots(count = wish.count)
             Spacer(Modifier.width(9.dp))
-            MonoLabel(
+            Text(
                 "从 ${Clock.monthDotDay(Clock.epochDayOf(wish.createdAt))} 一直还在",
+                fontSize = 11.sp,
                 color = dimple.inkSoft,
             )
         }
@@ -613,9 +671,7 @@ private fun WishDetailSheet(
                 .clickable { confirm = true }
                 .padding(vertical = 12.dp),
             textAlign = TextAlign.Center,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            letterSpacing = 0.8.sp,
+            fontSize = 12.sp,
             color = dimple.inkSoft,
         )
     }
@@ -648,7 +704,6 @@ private fun WishDetailSheet(
     }
 }
 
-
 @Composable
 private fun RepeatDots(count: Int) {
     val shown = count.coerceIn(1, 10)
@@ -662,12 +717,7 @@ private fun RepeatDots(count: Int) {
             )
         }
         if (count > 10) {
-            Text(
-                "…",
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                color = dimple.inkSoft,
-            )
+            Text("…", fontSize = 10.sp, color = dimple.inkSoft)
         }
     }
 }

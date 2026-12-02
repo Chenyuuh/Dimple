@@ -77,7 +77,17 @@ cd android
 - 弹窗遵守「固定标题 / 可滚动内容 / 固定按钮」三段式；键盘弹起时内容不跳。
 - 触控目标不小于 44dp；正文对比度至少 4.5:1。
 
-## 6. 隐私与合规
+## 6. 更新与发版
+
+- 发版三件事：`version.properties` 里 `APP_VERSION_CODE` +1、打 tag `v<版本名>-<code>`、
+  把 APK 以 `dimple-<版本名>-<code>.apk` 传到该 Release；说明里写变更，并附
+  `sha256: <64位>`（应用会校验）。
+- 更新包必须同包名、同签名、versionCode 递增；覆盖安装不得清库。当前分发的是 debug 包
+  （`com.dimple.journal.debug`，固定 `app/debug.keystore`），换签名 = 换应用，要先备份再恢复。
+- 应用启动 1.8 秒后静默查一次 GitHub；设置页也能手动查。网络只用于
+  `api.github.com` 与 release 资产下载，不上传任何本地内容。
+
+## 7. 隐私与合规
 
 - 不申请相机权限（用系统相机 Activity 拍照），不申请存储权限（用系统照片选择器）。
 - 不引入任何统计、广告、推送 SDK。
@@ -85,7 +95,7 @@ cd android
   `LICENSE` 保持同步。
 - 开源许可为 PolyForm Noncommercial 1.0.0：禁止商用。改许可要同步 README 与关于页。
 
-## 7. 提交前检查
+## 8. 提交前检查
 
 - [ ] `assembleDebug` 通过，无新增警告（尤其是未使用 import 与 Compose 重组问题）。
 - [ ] 装机后走一遍：点句子 → 拍照/相册 → 首页拼贴 → 时间轴 → 留言 → 愿望增删置顶完成 →

@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dimple.journal.AppContainer
@@ -153,7 +154,7 @@ fun PhotoViewer(
                         .heightIn(max = 380.dp)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    MonoLabel("给这张照片一句话")
+                    Text("给这张照片一句话", fontSize = 12.sp, color = dimple.inkSoft)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = caption,

@@ -190,17 +190,6 @@ fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 onAdd = { sourceOpen = true },
             )
 
-            Spacer(Modifier.height(26.dp))
-
-            Text(
-                "— DIMPLE · 每天换一页 —",
-                modifier = Modifier.fillMaxWidth(),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.sp,
-                letterSpacing = 2.sp,
-                color = dimple.inkSoft.copy(alpha = 0.45f),
-                textAlign = TextAlign.Center,
-            )
         }
 
         if (importing) {
@@ -254,17 +243,7 @@ private fun Masthead(day: Long, photoCount: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                DimpleSeal(size = 22.dp)
-                Spacer(Modifier.width(9.dp))
-                Text(
-                    "DIMPLE · 每日一页",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    letterSpacing = 1.6.sp,
-                    color = dimple.inkSoft,
-                )
-            }
+            DimpleSeal(size = 22.dp)
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
@@ -285,10 +264,8 @@ private fun Masthead(day: Long, photoCount: Int) {
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        if (photoCount == 0) "第 0 张" else "第 $photoCount 张",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.sp,
-                        letterSpacing = 1.sp,
+                        if (photoCount == 0) "还没有照片" else "$photoCount 张照片",
+                        fontSize = 10.sp,
                         color = dimple.inkSoft.copy(alpha = 0.8f),
                     )
                 }
@@ -381,19 +358,7 @@ private fun QuoteCard(
                     lineHeight = 64.sp,
                     color = dimple.coral.copy(alpha = 0.22f),
                 )
-                Column(Modifier.padding(top = 30.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MonoLabel("今日一句", color = dimple.coral)
-                        Spacer(Modifier.weight(1f))
-                        Text(
-                            "ONE LINE A DAY",
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 8.sp,
-                            letterSpacing = 1.4.sp,
-                            color = dimple.inkSoft.copy(alpha = 0.55f),
-                        )
-                    }
-                    Spacer(Modifier.height(12.dp))
+                Column(Modifier.padding(top = 18.dp)) {
                     Text(
                         quote,
                         fontFamily = FontFamily.Serif,
@@ -501,10 +466,8 @@ private fun FoldedFrame(onOpen: () -> Unit) {
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    "点开 · 放一张照片进去",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 9.sp,
-                    letterSpacing = 0.4.sp,
+                    "点一下，放一张今天的照片",
+                    fontSize = 11.sp,
                     color = dimple.inkSoft.copy(alpha = 0.8f),
                 )
             }
@@ -577,14 +540,7 @@ private fun TodayFrame(
                     MiniTag(text = "拍照", icon = Icons.Outlined.PhotoCamera)
                     MiniTag(text = "相册", icon = Icons.Outlined.PhotoLibrary)
                 }
-                Spacer(Modifier.height(20.dp))
-                Text(
-                    "TAP TO ADD · 每日一页",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.sp,
-                    letterSpacing = 1.6.sp,
-                    color = dimple.inkSoft.copy(alpha = 0.55f),
-                )
+
             }
         } else {
             TodayCollage(photos = photos, onAdd = onAdd, onOpen = onOpen)
@@ -754,7 +710,7 @@ private fun TodayFootline(photoCount: Int, onAdd: () -> Unit) {
         )
         Spacer(Modifier.width(9.dp))
         MonoLabel(
-            if (photoCount == 0) "今天还空着" else "今天 · $photoCount 张",
+            if (photoCount == 0) "今天还空着" else "$photoCount 张",
             color = dimple.inkSoft,
         )
         Spacer(Modifier.weight(1f))
@@ -762,9 +718,7 @@ private fun TodayFootline(photoCount: Int, onAdd: () -> Unit) {
             TextButton(onClick = onAdd) {
                 Text(
                     "再记一张",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    letterSpacing = 0.8.sp,
+                    fontSize = 12.sp,
                     color = dimple.coral,
                 )
             }

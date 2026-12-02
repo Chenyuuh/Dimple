@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material3.CircularProgressIndicator
@@ -72,6 +73,8 @@ import com.dimple.journal.ui.components.Hairline
 import com.dimple.journal.ui.components.MonoLabel
 import com.dimple.journal.ui.theme.PaperBackdrop
 import com.dimple.journal.ui.theme.dimple
+import com.dimple.journal.update.UpdateInfo
+import com.dimple.journal.update.Updater
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -91,6 +94,8 @@ fun SettingsScreen(container: AppContainer) {
     var showLicense by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
     var licenseText by remember { mutableStateOf("") }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
 
     LaunchedEffect(Unit) { stats = container.repository.stats() }
 
@@ -177,8 +182,6 @@ fun SettingsScreen(container: AppContainer) {
                     .padding(horizontal = 24.dp)
                     .padding(top = 8.dp, bottom = 148.dp),
             ) {
-                MonoLabel("DIMPLE · 设置", color = dimple.coral)
-                Spacer(Modifier.height(8.dp))
                 Text(
                     text = "设置",
                     style = androidx.compose.material3.MaterialTheme.typography.displayMedium,
@@ -306,6 +309,31 @@ fun SettingsScreen(container: AppContainer) {
                     )
                     Hairline()
                     SettingsRow(
+                        title = "检查更新",
+                        subtitle = if (checkingUpdate) {
+                            "正在看 GitHub 上有没有新版本…"
+                        } else {
+                            "有新版本时自动提醒，覆盖安装，记录不丢。"
+                        },
+                        icon = Icons.Outlined.Refresh,
+                        onClick = {
+                            if (!checkingUpdate) {
+                                checkingUpdate = true
+                                scope.launch {
+                                    val found = runCatching {
+                                        Updater.check(BuildConfig.VERSION_CODE)
+                                    }.getOrNull()
+                                    checkingUpdate = false
+                                    if (found != null) updateInfo = found else toast("已经是最新版本")
+                                }
+                            }
+                        },
+                        trailing = {
+                            MonoLabel("v${BuildConfig.APP_VERSION_NAME}", color = dimple.inkSoft)
+                        },
+                    )
+                    Hairline()
+                    SettingsRow(
                         title = "隐私与免责声明",
                         subtitle = "照片去哪了，以及出了事谁负责。",
                         icon = Icons.Outlined.Lock,
@@ -321,11 +349,6 @@ fun SettingsScreen(container: AppContainer) {
                 }
 
                 Spacer(Modifier.height(34.dp))
-                MonoLabel(
-                    "MADE FOR SLOW DAYS",
-                    color = dimple.inkSoft.copy(alpha = 0.55f),
-                )
-                Spacer(Modifier.height(6.dp))
                 Text(
                     "Dimple · 只存在这台手机里",
                     fontSize = 11.5.sp,
@@ -435,6 +458,10 @@ fun SettingsScreen(container: AppContainer) {
         }
     }
 
+    updateInfo?.let { info ->
+        UpdateDialog(info) { updateInfo = null }
+    }
+
     if (showPrivacy) {
         DimpleDialog(
             title = "隐私与免责",
@@ -474,7 +501,7 @@ fun SettingsScreen(container: AppContainer) {
 @Composable
 private fun GroupLabel(text: String) {
     Spacer(Modifier.height(28.dp))
-    MonoLabel(text.uppercase(Locale.US), color = dimple.coral)
+    Text(text, fontSize = 12.sp, color = dimple.coral)
     Spacer(Modifier.height(9.dp))
 }
 
