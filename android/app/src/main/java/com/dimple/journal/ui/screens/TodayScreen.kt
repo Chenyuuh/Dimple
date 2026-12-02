@@ -8,6 +8,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +34,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowForward
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Refresh
@@ -53,9 +56,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,9 +72,8 @@ import com.dimple.journal.AppContainer
 import com.dimple.journal.data.Photo
 import com.dimple.journal.domain.Clock
 import com.dimple.journal.media.rememberPhotoBitmap
-import com.dimple.journal.ui.components.DimpleSheet
 import com.dimple.journal.ui.components.DashedFrame
-import com.dimple.journal.ui.components.GhostButton
+import com.dimple.journal.ui.components.DimpleSheet
 import com.dimple.journal.ui.components.MonoLabel
 import com.dimple.journal.ui.components.ShadowPaper
 import com.dimple.journal.ui.components.Tape
@@ -76,8 +84,9 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /**
- * 首页：一句话 → 一个虚线框 → 今天的第一张照片。
- * 页面按「天」重来：过了零点，句子、相框、照片全部换成新的一天。
+ * 首页：一句今天的句子，摊在一张纸上。
+ * 点开句子，纸上才出现虚线框；框里放今天的第一张照片。
+ * 页面按「天」重来：过了零点，日期、句子、照片全部换新。
  */
 @Composable
 fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
@@ -141,43 +150,16 @@ fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 .fillMaxSize()
                 .statusBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 118.dp),
+                .padding(bottom = 126.dp),
         ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 18.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    MonoLabel("${Clock.yearMonthCn(day)} · ${Clock.weekdayCn(day)}")
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "今天",
-                        style = MaterialTheme.typography.displayMedium,
-                        color = dimple.ink,
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    MonoLabel("DIMPLE")
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        Clock.monthDotDay(day),
-                        style = MaterialTheme.typography.displaySmall,
-                        color = dimple.coral,
-                    )
-                }
-            }
+            Masthead(day = day, photoCount = photos.size)
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(22.dp))
 
-            QuoteBlock(
+            QuoteCard(
                 quote = meta?.quoteText ?: "日子是一张还没有写字的白纸。",
                 revealed = revealed,
-                onReveal = {
-                    if (!revealed) revealed = true
-                },
+                onReveal = { revealed = true },
                 onReroll = { scope.launch { repository.rerollQuote(day) } },
             )
 
@@ -187,7 +169,7 @@ fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
                 exit = fadeOut() + shrinkVertically(),
             ) {
                 Column {
-                    Spacer(Modifier.height(22.dp))
+                    Spacer(Modifier.height(20.dp))
                     TodayFrame(
                         photos = photos,
                         onAdd = { sourceOpen = true },
@@ -197,96 +179,64 @@ fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
             }
 
             if (!revealed) {
-                Spacer(Modifier.height(22.dp))
-                Text(
-                    "点一下那句话，会出现一个框。\n框里放今天的一张照片。",
-                    modifier = Modifier.padding(horizontal = 26.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = dimple.inkSoft.copy(alpha = 0.85f),
-                    lineHeight = 24.sp,
-                )
+                Spacer(Modifier.height(18.dp))
+                FoldedFrame(onOpen = { revealed = true })
             }
+
+            Spacer(Modifier.height(22.dp))
+
+            TodayFootline(
+                photoCount = photos.size,
+                onAdd = { sourceOpen = true },
+            )
 
             Spacer(Modifier.height(26.dp))
 
-            if (photos.isNotEmpty() || revealed) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MonoLabel(
-                        if (photos.isEmpty()) "今天还空着" else "${photos.size} 张 · 今天",
-                        color = dimple.inkSoft,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    if (photos.isNotEmpty()) {
-                        TextButton(onClick = { sourceOpen = true }) {
-                            Text(
-                                "再记一张",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = dimple.coral,
-                            )
-                        }
-                    }
-                }
-            }
+            Text(
+                "— DIMPLE · 每天换一页 —",
+                modifier = Modifier.fillMaxWidth(),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 9.sp,
+                letterSpacing = 2.sp,
+                color = dimple.inkSoft.copy(alpha = 0.45f),
+                textAlign = TextAlign.Center,
+            )
         }
 
         if (importing) {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f)),
+                    .background(dimple.paper.copy(alpha = 0.82f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(
-                    Modifier
-                        .background(dimple.paperRaised, RoundedCornerShape(3.dp))
-                        .padding(horizontal = 28.dp, vertical = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CircularProgressIndicator(
                         color = dimple.coral,
-                        strokeWidth = 1.5.dp,
-                        modifier = Modifier.size(26.dp),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(34.dp),
                     )
-                    Spacer(Modifier.height(12.dp))
-                    MonoLabel("正在收好照片")
+                    Spacer(Modifier.height(14.dp))
+                    MonoLabel("正在把今天收好", color = dimple.inkSoft)
                 }
             }
         }
     }
 
     if (sourceOpen) {
-        DimpleSheet(
+        SourceSheet(
             onDismiss = { sourceOpen = false },
-            title = "记下今天",
-            subtitle = "照片会复制进 Dimple 的私有目录，原图删掉也不影响。",
-        ) {
-            SourceRow(
-                icon = Icons.Outlined.PhotoCamera,
-                title = "拍一张",
-                subtitle = "打开相机，拍下此刻",
-            ) {
+            onCamera = {
                 sourceOpen = false
                 openCamera()
-            }
-            Spacer(Modifier.height(10.dp))
-            SourceRow(
-                icon = Icons.Outlined.PhotoLibrary,
-                title = "从相册选",
-                subtitle = "最多 9 张，可重复选",
-            ) {
+            },
+            onGallery = {
                 sourceOpen = false
                 gallery.launch(
                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                 )
-            }
-            Spacer(Modifier.height(18.dp))
-            GhostButton("先不记了", { sourceOpen = false })
-        }
+            },
+        )
     }
 
     viewer?.let { photo ->
@@ -295,63 +245,275 @@ fun TodayScreen(container: AppContainer, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun QuoteBlock(
+private fun Masthead(day: Long, photoCount: Int) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp)
+            .padding(top = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DimpleSeal(size = 22.dp)
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    "DIMPLE · 每日一页",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    letterSpacing = 1.6.sp,
+                    color = dimple.inkSoft,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    Clock.monthDotDay(day),
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 48.sp,
+                    lineHeight = 50.sp,
+                    letterSpacing = (-1.5).sp,
+                    color = dimple.ink,
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.padding(bottom = 7.dp)) {
+                    Text(
+                        Clock.weekdayCn(day),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = dimple.coral,
+                    )
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        if (photoCount == 0) "第 0 张" else "第 $photoCount 张",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 9.sp,
+                        letterSpacing = 1.sp,
+                        color = dimple.inkSoft.copy(alpha = 0.8f),
+                    )
+                }
+            }
+        }
+        Stamp(text = "今天", size = 54.dp)
+    }
+}
+
+@Composable
+private fun DimpleSeal(size: androidx.compose.ui.unit.Dp) {
+    val ink = dimple.ink
+    val coral = dimple.coral
+    Canvas(Modifier.size(size)) {
+        val stroke = 1.dp.toPx()
+        drawCircle(color = ink.copy(alpha = 0.55f), style = Stroke(width = stroke))
+        drawArc(
+            color = ink,
+            startAngle = 24f,
+            sweepAngle = 112f,
+            useCenter = false,
+            topLeft = Offset(this.size.width * 0.24f, this.size.height * 0.34f),
+            size = Size(this.size.width * 0.52f, this.size.height * 0.34f),
+            style = Stroke(width = stroke * 1.6f, cap = StrokeCap.Round),
+        )
+        drawCircle(
+            color = coral,
+            radius = this.size.width * 0.075f,
+            center = Offset(this.size.width * 0.70f, this.size.height * 0.56f),
+        )
+    }
+}
+
+@Composable
+private fun Stamp(text: String, size: androidx.compose.ui.unit.Dp) {
+    Box(
+        Modifier
+            .size(size)
+            .rotate(7f)
+            .border(1.dp, dimple.coral.copy(alpha = 0.55f), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        val ring = dimple.coral.copy(alpha = 0.18f)
+        Canvas(Modifier.fillMaxSize()) {
+            drawCircle(
+                color = ring,
+                radius = this.size.minDimension * 0.40f,
+                style = Stroke(width = 1.dp.toPx()),
+            )
+        }
+        Text(
+            text,
+            fontFamily = FontFamily.Serif,
+            fontSize = 13.sp,
+            letterSpacing = 2.sp,
+            color = dimple.coral,
+        )
+    }
+}
+
+@Composable
+private fun QuoteCard(
     quote: String,
     revealed: Boolean,
     onReveal: () -> Unit,
     onReroll: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onReveal,
-                )
-                .padding(horizontal = 24.dp),
+    Box(Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+        ShadowPaper(
+            modifier = Modifier.fillMaxWidth(),
+            rotation = -0.6f,
+            offset = 6.dp,
+            contentPadding = PaddingValues(0.dp),
         ) {
-            Text(
-                "“",
-                modifier = Modifier.offset(x = (-4).dp, y = (-18).dp),
-                style = MaterialTheme.typography.displayLarge,
-                fontSize = 92.sp,
-                color = dimple.coral.copy(alpha = 0.22f),
-            )
-            Text(
-                text = quote,
-                modifier = Modifier
+            Box(
+                Modifier
                     .fillMaxWidth()
-                    .padding(top = 34.dp),
-                style = MaterialTheme.typography.displaySmall,
-                color = dimple.ink,
-                lineHeight = 42.sp,
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = onReveal,
+                    )
+                    .padding(horizontal = 22.dp, vertical = 20.dp),
+            ) {
+                Text(
+                    "\u201C",
+                    modifier = Modifier.offset(x = (-6).dp, y = (-16).dp),
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 64.sp,
+                    lineHeight = 64.sp,
+                    color = dimple.coral.copy(alpha = 0.22f),
+                )
+                Column(Modifier.padding(top = 30.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        MonoLabel("今日一句", color = dimple.coral)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "ONE LINE A DAY",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 8.sp,
+                            letterSpacing = 1.4.sp,
+                            color = dimple.inkSoft.copy(alpha = 0.55f),
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        quote,
+                        fontFamily = FontFamily.Serif,
+                        fontSize = 23.sp,
+                        lineHeight = 34.sp,
+                        color = dimple.ink,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(dimple.coral)
+                                .clickable(onClick = onReveal)
+                                .padding(horizontal = 13.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                if (revealed) "今天已翻开" else "翻开今天",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                letterSpacing = 1.sp,
+                                color = Color(0xFFFFF8F1),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            if (revealed) "记录框在下面" else "轻触展开记录框",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 9.sp,
+                            letterSpacing = 0.6.sp,
+                            color = dimple.inkSoft.copy(alpha = 0.85f),
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(2.dp))
+                                .clickable(onClick = onReroll)
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                Icons.Outlined.Refresh,
+                                contentDescription = null,
+                                tint = dimple.inkSoft,
+                                modifier = Modifier.size(13.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "换一句",
+                                fontSize = 10.sp,
+                                color = dimple.inkSoft,
+                            )
+                        }
+                    }
+                }
+            }
+
+            Tape(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .offset(y = (-9).dp),
+                rotation = -3.5f,
+                width = 66.dp,
             )
         }
+    }
+}
 
+@Composable
+private fun FoldedFrame(onOpen: () -> Unit) {
+    DashedFrame(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp)
+            .height(80.dp)
+            .clickable(onClick = onOpen),
+    ) {
         Row(
             Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .padding(top = 14.dp),
+                .fillMaxSize()
+                .padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MonoLabel(
-                if (revealed) "今天" else "轻点这句话 · 记下今天",
-                color = if (revealed) dimple.inkSoft else dimple.coral,
-            )
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onReroll) {
+            Box(
+                Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, dimple.inkSoft.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
-                    Icons.Outlined.Refresh,
+                    Icons.Outlined.ExpandMore,
                     contentDescription = null,
                     tint = dimple.inkSoft,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(19.dp),
                 )
-                Spacer(Modifier.width(6.dp))
-                Text("换一句", style = MaterialTheme.typography.labelMedium, color = dimple.inkSoft)
             }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    "今天的框还合着",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 16.sp,
+                    color = dimple.ink,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "点开 · 放一张照片进去",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    letterSpacing = 0.4.sp,
+                    color = dimple.inkSoft.copy(alpha = 0.8f),
+                )
+            }
+            Icon(
+                Icons.Outlined.ArrowForward,
+                contentDescription = null,
+                tint = dimple.coral,
+                modifier = Modifier.size(17.dp),
+            )
         }
     }
 }
@@ -366,9 +528,9 @@ private fun TodayFrame(
     DashedFrame(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .height(if (empty) 330.dp else 382.dp)
-            .clickable(enabled = empty) { onAdd() },
+            .padding(horizontal = 18.dp)
+            .height(348.dp)
+            .clickable(enabled = empty, onClick = onAdd),
     ) {
         if (empty) {
             Column(
@@ -380,39 +542,73 @@ private fun TodayFrame(
             ) {
                 Box(
                     Modifier
-                        .size(58.dp)
+                        .size(76.dp)
                         .clip(CircleShape)
-                        .border(1.dp, dimple.inkSoft.copy(alpha = 0.45f), CircleShape),
+                        .background(dimple.coral.copy(alpha = 0.10f))
+                        .border(1.dp, dimple.coral.copy(alpha = 0.45f), CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         Icons.Outlined.PhotoCamera,
                         contentDescription = null,
-                        tint = dimple.inkSoft,
-                        modifier = Modifier.size(24.dp),
+                        tint = dimple.coral,
+                        modifier = Modifier.size(29.dp),
                     )
                 }
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(20.dp))
                 Text(
-                    "拍下今天",
-                    style = MaterialTheme.typography.displaySmall,
+                    "把今天放进来",
+                    fontFamily = FontFamily.Serif,
+                    fontSize = 22.sp,
                     color = dimple.ink,
                     textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(7.dp))
                 Text(
-                    "或者从相册里挑一张\n日子就从这里开始有形状",
-                    style = MaterialTheme.typography.bodyMedium,
+                    "拍一张，或者从相册里挑一张",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 9.sp,
+                    letterSpacing = 0.8.sp,
                     color = dimple.inkSoft,
                     textAlign = TextAlign.Center,
-                    lineHeight = 22.sp,
                 )
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MiniTag(text = "拍照", icon = Icons.Outlined.PhotoCamera)
+                    MiniTag(text = "相册", icon = Icons.Outlined.PhotoLibrary)
+                }
                 Spacer(Modifier.height(20.dp))
-                MonoLabel("TAP TO ADD · 每日清空")
+                Text(
+                    "TAP TO ADD · 每日一页",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 8.sp,
+                    letterSpacing = 1.6.sp,
+                    color = dimple.inkSoft.copy(alpha = 0.55f),
+                )
             }
         } else {
             TodayCollage(photos = photos, onAdd = onAdd, onOpen = onOpen)
         }
+    }
+}
+
+@Composable
+private fun MiniTag(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
+        Modifier
+            .border(1.dp, dimple.inkSoft.copy(alpha = 0.3f), RoundedCornerShape(50))
+            .padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = dimple.inkSoft, modifier = Modifier.size(11.dp))
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 9.sp,
+            letterSpacing = 0.6.sp,
+            color = dimple.inkSoft,
+        )
     }
 }
 
@@ -425,33 +621,49 @@ private fun TodayCollage(
     Box(
         Modifier
             .fillMaxSize()
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
-        photos.take(3).forEachIndexed { index, photo ->
-            val placement = when (index) {
-                0 -> Triple(Alignment.TopStart, 18.dp to 10.dp, -4.5f)
-                1 -> Triple(Alignment.TopEnd, (-6).dp to 34.dp, 5f)
-                else -> Triple(Alignment.Center, 26.dp to 96.dp, -2f)
-            }
+        PhotoCard(
+            photo = photos[0],
+            rotation = -2.4f,
+            width = 202.dp,
+            imageHeight = 192.dp,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = 2.dp, y = 2.dp)
+                .clickable { onOpen(photos[0]) },
+        )
+
+        if (photos.size > 1) {
             PhotoCard(
-                photo = photo,
-                rotation = placement.third,
+                photo = photos[1],
+                rotation = 3.6f,
+                width = 114.dp,
+                imageHeight = 104.dp,
                 modifier = Modifier
-                    .align(placement.first)
-                    .offset(x = placement.second.first, y = placement.second.second)
-                    .clickable { onOpen(photo) },
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-2).dp, y = 26.dp)
+                    .clickable { onOpen(photos[1]) },
             )
         }
 
-        Column(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 10.dp, bottom = 6.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
+        if (photos.size > 2) {
+            PhotoCard(
+                photo = photos[2],
+                rotation = -1.6f,
+                width = 106.dp,
+                imageHeight = 96.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = (-4).dp, y = (-4).dp)
+                    .clickable { onOpen(photos[2]) },
+            )
+        }
+
+        Column(Modifier.align(Alignment.BottomStart)) {
             Box(
                 Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
                     .background(dimple.coral)
                     .clickable(onClick = onAdd),
@@ -461,11 +673,11 @@ private fun TodayCollage(
                     Icons.Outlined.Add,
                     contentDescription = "再添一张",
                     tint = Color(0xFFFFF8F1),
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(19.dp),
                 )
             }
             if (photos.size > 3) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(7.dp))
                 MonoLabel("还有 ${photos.size - 3} 张", color = dimple.inkSoft)
             }
         }
@@ -476,19 +688,22 @@ private fun TodayCollage(
 private fun PhotoCard(
     photo: Photo,
     rotation: Float,
+    width: androidx.compose.ui.unit.Dp,
+    imageHeight: androidx.compose.ui.unit.Dp,
     modifier: Modifier = Modifier,
 ) {
     val bitmap = rememberPhotoBitmap(photo.path, 640)
     ShadowPaper(
-        modifier = modifier.width(152.dp),
+        modifier = modifier.width(width),
         rotation = rotation,
-        contentPadding = PaddingValues(7.dp),
+        offset = 4.dp,
+        contentPadding = PaddingValues(6.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(158.dp)
+                    .height(imageHeight)
                     .background(dimple.paper),
             ) {
                 if (bitmap != null) {
@@ -499,17 +714,15 @@ private fun PhotoCard(
                         contentScale = ContentScale.Crop,
                     )
                 } else {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .background(dimple.hairline),
-                    )
+                    Box(Modifier.fillMaxSize().background(dimple.hairline))
                 }
             }
-            Spacer(Modifier.height(7.dp))
+            Spacer(Modifier.height(6.dp))
             Text(
                 photo.caption.ifBlank { Clock.hourMinute(photo.takenAt) },
-                style = MaterialTheme.typography.labelSmall,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 8.sp,
+                letterSpacing = 0.4.sp,
                 color = dimple.inkSoft,
                 maxLines = 1,
                 modifier = Modifier.padding(start = 2.dp),
@@ -518,15 +731,89 @@ private fun PhotoCard(
         Tape(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = (-14).dp),
+                .offset(y = (-12).dp),
             rotation = 3f,
-            width = 54.dp,
+            width = 52.dp,
         )
     }
 }
 
 @Composable
-private fun SourceRow(
+private fun TodayFootline(photoCount: Int, onAdd: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(if (photoCount == 0) dimple.inkSoft.copy(alpha = 0.4f) else dimple.coral),
+        )
+        Spacer(Modifier.width(9.dp))
+        MonoLabel(
+            if (photoCount == 0) "今天还空着" else "今天 · $photoCount 张",
+            color = dimple.inkSoft,
+        )
+        Spacer(Modifier.weight(1f))
+        if (photoCount > 0) {
+            TextButton(onClick = onAdd) {
+                Text(
+                    "再记一张",
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.8.sp,
+                    color = dimple.coral,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceSheet(
+    onDismiss: () -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+) {
+    DimpleSheet(
+        onDismiss = onDismiss,
+        title = "记下今天",
+        subtitle = "照片会复制进 Dimple 的私有目录，原图删掉也不影响。",
+    ) {
+        SourceRow(
+            icon = Icons.Outlined.PhotoCamera,
+            title = "拍一张",
+            subtitle = "用系统相机，随手拍下眼前的光",
+            onClick = onCamera,
+        )
+        SourceRow(
+            icon = Icons.Outlined.PhotoLibrary,
+            title = "从相册挑",
+            subtitle = "最多一次 9 张，慢慢挑也可以",
+            onClick = onGallery,
+        )
+        Spacer(Modifier.height(14.dp))
+        Text(
+            "先不记了",
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(2.dp))
+                .clickable(onClick = onDismiss)
+                .padding(vertical = 12.dp),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            letterSpacing = 1.sp,
+            color = dimple.inkSoft,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
+internal fun SourceRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     subtitle: String,
@@ -535,26 +822,27 @@ private fun SourceRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(3.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
-                .size(52.dp)
+                .size(50.dp)
                 .clip(CircleShape)
                 .background(dimple.coral.copy(alpha = 0.12f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = dimple.coral, modifier = Modifier.size(23.dp))
+            Icon(icon, contentDescription = null, tint = dimple.coral, modifier = Modifier.size(22.dp))
         }
-        Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(15.dp))
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.headlineSmall, color = dimple.ink)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = dimple.inkSoft)
+            Text(title, fontFamily = FontFamily.Serif, fontSize = 18.sp, color = dimple.ink)
+            Spacer(Modifier.height(2.dp))
+            Text(subtitle, fontSize = 11.sp, color = dimple.inkSoft)
         }
-        Text("›", style = MaterialTheme.typography.headlineSmall, color = dimple.inkSoft)
+        Text("›", fontSize = 20.sp, color = dimple.inkSoft)
     }
 }
 
